@@ -488,6 +488,17 @@ void AuctionHouseBot::Buy(Player* AHBplayer, AHBConfig* config, WorldSession* se
             sAuctionMgr->SendAuctionSuccessfulMail(auction, trans);
             sAuctionMgr->SendAuctionWonMail(auction, trans);
 
+            if (config->TraceBuyer)
+            {
+                LOG_INFO("module",
+                    "AHBot [{}]: Bought , itemid={}, ah={}, item={}, "
+                    "start={}, current={}, buyout={}",
+                    _id, prototype->ItemId,
+                    AuctionHouseId(auction->GetHouseId()),
+                    auction->item_template, auction->startbid,
+                    currentPrice, auction->buyout);
+            }
+
             // 
             // Removes any trace of the item
             // 
@@ -499,11 +510,6 @@ void AuctionHouseBot::Buy(Player* AHBplayer, AHBConfig* config, WorldSession* se
 
 
             CharacterDatabase.CommitTransaction(trans);
-
-            if (config->TraceBuyer)
-            {
-                LOG_INFO("module", "AHBot [{}]: Bought , itemid={}, ah={}, item={}, start={}, current={}, buyout={}", _id, prototype->ItemId, AuctionHouseId(auction->GetHouseId()), auction->item_template, auction->startbid, currentPrice, auction->buyout);
-            }
         }
     }
 }
