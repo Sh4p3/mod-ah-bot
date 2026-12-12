@@ -61,10 +61,11 @@
 #    Auction House Bot character data
 #        AuctionHouseBot.Account is the account number
 #         (in realmd->account table) of the player you want to run
-#         as the auction bot.
+#         as the auction bot. Account 0 disables the bots.
 #        AuctionHouseBot.GUID is the GUID (in characters->characters table)
-#         of the player you want to run as the auction bot.
-#    Default: 0 (Auction House Bot disabled)
+#         of a character on that account. GUID 0 selects all characters with
+#         nonzero GUIDs. Reloading with no matching characters stops the bots.
+#    Default: 0 for both settings (Auction House Bot disabled)
 #
 #    AuctionHouseBot.ItemsPerCycle
 #        Number of Items to Add/Remove from the AH during mass operations

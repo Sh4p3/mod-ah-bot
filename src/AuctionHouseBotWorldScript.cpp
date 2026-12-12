@@ -3,6 +3,7 @@
  */
 
 #include "Config.h"
+#include "DatabaseEnv.h"
 #include "Log.h"
 
 #include "AuctionHouseBot.h"
@@ -31,28 +32,43 @@ void AHBot_WorldScript::OnBeforeConfigLoad(bool reload)
     uint32 account = sConfigMgr->GetOption<uint32>("AuctionHouseBot.Account", 0);
     uint32 player  = sConfigMgr->GetOption<uint32>("AuctionHouseBot.GUID"   , 0);
 
+    // A failed reload must not leave the previous characters trading.
+    if (reload)
+        DeleteBots();
+
+    gBotsId.clear();
+
     //
     // All the bots bound to the provided account will be used for auctioning, if GUID is zero.
     // Otherwise only the specified character is used.
     //
 
-    if (account == 0 && player == 0)
+    if (account == 0)
     {
-        LOG_ERROR("server.loading", "AHBot: Account id and player id missing from configuration; is that the right file?");
+        if (player != 0)
+            LOG_ERROR("server.loading", "AHBot: Character {} requires a nonzero auction bot account.", player);
+
         return;
     }
     else
     {
-        QueryResult result = CharacterDatabase.Query("SELECT guid FROM characters WHERE account = {}", account);
+        auto* statement = CharacterDatabase.GetPreparedStatement(CHAR_SEL_CHARS_BY_ACCOUNT_ID);
+        statement->SetData(0, account);
+        PreparedQueryResult result = CharacterDatabase.Query(statement);
 
         if (result)
         {
-            gBotsId.clear();
-
             do
             {
                 Field* fields = result->Fetch();
                 uint32 botId  = fields[0].Get<uint32>();
+
+                if (botId == 0)
+                {
+                    LOG_ERROR("server.loading", "AHBot: Ignoring character GUID 0 on account {}. "
+                        "Auctions reserve zero for an absent bidder.", account);
+                    continue;
+                }
 
                 if (player == 0)
                 {
@@ -81,7 +97,7 @@ void AHBot_WorldScript::OnBeforeConfigLoad(bool reload)
         }
         else
         {
-            LOG_ERROR("server.loading", "AHBot: Could not query the database for characters of account {}", account);
+            LOG_ERROR("server.loading", "AHBot: No character rows returned for account {}", account);
             return;
         }
     }
@@ -102,12 +118,6 @@ void AHBot_WorldScript::OnBeforeConfigLoad(bool reload)
         {
             LOG_INFO("module", "AHBot: Reloading the bots");
         }
-
-        //
-        // Clear the bots array; this way they wont be used anymore during the initialization stage.
-        //
-
-        DeleteBots();
 
         //
         // Reload the configuration for the auction houses
