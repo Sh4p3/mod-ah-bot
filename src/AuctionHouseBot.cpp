@@ -239,26 +239,24 @@ void AuctionHouseBot::Buy(Player* AHBplayer, AHBConfig* config, WorldSession* se
     // Perform the operation for a maximum amount of bids attempts configured
     //
 
+    uint32 const attempts = config->GetBidsPerInterval();
     if (config->TraceBuyer)
     {
-        LOG_INFO("module", "AHBot [{}]: Considering {} auctions per interval to bid on.", _id, config->GetBidsPerInterval());
+        LOG_INFO("module", "AHBot [{}]: Considering {} auctions per interval to bid on.", _id, attempts);
     }
 
-    for (uint32 count = 1; count <= config->GetBidsPerInterval(); ++count)
+    // Rejected listings also consume an attempt. Resume after them on the next interval.
+    auto const faction = AuctionHouseMgr::GetAuctionHouseFactionFromHouseId(AuctionHouseId(config->GetAHID()));
+    uint32& lastAuctionId = _lastBuyerAuctionIds[uint8(faction)];
+    auto it = auctionsGuidsToConsider.upper_bound(lastAuctionId);
+    for (uint32 count = 0; count < attempts && count < auctionsGuidsToConsider.size(); ++count)
     {
-        if (auctionsGuidsToConsider.empty()) {
-            return;
-        }
+        if (it == auctionsGuidsToConsider.end())
+            it = auctionsGuidsToConsider.begin();
 
-        std::set<uint32>::iterator it = auctionsGuidsToConsider.begin();
-        std::advance(it, 0);
-        uint32 auctionID = *it;
+        uint32 const auctionID = *it++;
+        lastAuctionId = auctionID;
         AuctionEntry* auction = auctionHouseObject->GetAuction(auctionID);
-        
-        //
-        // Prevent to bid again on the same auction
-        //
-        auctionsGuidsToConsider.erase(it);
 
         if (!auction)
         {
